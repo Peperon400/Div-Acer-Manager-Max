@@ -62,6 +62,30 @@ Capturas tomadas en el Acer Nitro V15 ANV15-51 con el kernel `7.3.9-1-cachyos-ea
 
 ![Información del sistema en DAMX con CachyOS EAC](capturas/eac-sistema.webp)
 
+### CachyOS normal
+
+Capturas tomadas en el mismo Acer Nitro V15 ANV15-51 con el kernel `7.3.9-1-cachyos`, Linuwu Sense y la compilación local de DAMX 1.0.2.
+
+**Dashboard** con las frecuencias y las medias de CPU y GPU.
+
+![Dashboard de DAMX con el kernel normal de CachyOS](capturas/normal-dashboard.webp)
+
+**Power & Performance** con el perfil **Balanced** y los controles de velocidad de los ventiladores.
+
+![Perfiles y controles de ventiladores con el kernel normal de CachyOS](capturas/normal-perfiles-ventiladores.webp)
+
+**Battery Controls** con el límite de carga del 80 %, la calibración y la alimentación USB.
+
+![Controles de batería de DAMX con el kernel normal de CachyOS](capturas/normal-bateria.webp)
+
+**Keyboard Lighting** con el ajuste de apagado automático de la retroiluminación.
+
+![Ajuste de retroiluminación del teclado de DAMX con el kernel normal de CachyOS](capturas/normal-teclado.webp)
+
+**System Settings** con el modelo, la versión del controlador y las funciones detectadas.
+
+![Información del sistema en DAMX con el kernel normal de CachyOS](capturas/normal-sistema.webp)
+
 ## Verificar los cambios
 
 - Abre **Power & Performance** y cambia el perfil con un atajo ya configurado. La selección debería actualizarse en aproximadamente un segundo.
