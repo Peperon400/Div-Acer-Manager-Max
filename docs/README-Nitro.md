@@ -44,6 +44,24 @@ sudo systemctl daemon-reload
 
 El ajuste se aplica la próxima vez que arranque el servicio y pasa de largo en el kernel normal. El control manual de los ventiladores en DAMX requiere un controlador que lo exponga, como Linuwu Sense.
 
+## Capturas del equipo de pruebas
+
+### CachyOS EAC
+
+Capturas tomadas en el Acer Nitro V15 ANV15-51 con el kernel `7.3.9-1-cachyos-eac` y la compilación local de DAMX 1.0.2.
+
+**Dashboard** con las frecuencias y las medias de CPU y GPU.
+
+![Dashboard de DAMX en CachyOS EAC](capturas/eac-dashboard.webp)
+
+**Power & Performance** con el perfil **Balanced** seleccionado.
+
+![Perfiles de rendimiento de DAMX en CachyOS EAC](capturas/eac-perfiles.webp)
+
+**System Settings** con el modelo del portátil y la función `thermal_profile` detectada.
+
+![Información del sistema en DAMX con CachyOS EAC](capturas/eac-sistema.webp)
+
 ## Verificar los cambios
 
 - Abre **Power & Performance** y cambia el perfil con un atajo ya configurado. La selección debería actualizarse en aproximadamente un segundo.

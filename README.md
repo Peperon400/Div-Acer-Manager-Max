@@ -13,8 +13,6 @@ Información de esta rama de la comunidad, con los cambios para Acer Nitro en Ca
 > [!CAUTION]
 > Project is under passive development.
 
-![Title Image](https://github.com/user-attachments/assets/a60898a6-a2b8-432e-b5a2-8d0a45c63484)
-
 <h4 align="center">
 ⭐ Please star this repository to show support. It motivates me to make the project better for everyone
 </h4>  
@@ -128,10 +126,7 @@ Please open a new issue or discussion and include the logs to get support and he
 
 ## Screenshots
 
-![image](https://github.com/user-attachments/assets/10d44e8c-14e4-4441-b60c-538af1840cf6)
-![image](https://github.com/user-attachments/assets/89217b26-b94c-4c78-8fe8-3de2b22a7095)
-![image](https://github.com/user-attachments/assets/72a7b944-5efc-4520-83b6-88069fc05723)
-![image](https://github.com/user-attachments/assets/f9a9d663-70c6-482e-a0c4-15a4ea08a8d2)
+[Capturas de DAMX tomadas en el Acer Nitro V15 ANV15-51](docs/README-Nitro.md#capturas-del-equipo-de-pruebas).
 
 ## ❤️ Powered by Linuwu
 
