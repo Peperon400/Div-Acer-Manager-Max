@@ -27,6 +27,7 @@ namespace DivAcerManagerMax;
 public partial class Dashboard : UserControl, INotifyPropertyChanged
 {
     private const int REFRESH_INTERVAL_MS = 2000; // 2 seconds
+    private static readonly TimeSpan GpuUsageWindow = TimeSpan.FromSeconds(10);
     private const int MAX_HISTORY_POINTS = 60; // 1 minute of history (30 * 2s refresh)
 
     private const int MIN_RPM_FOR_ANIMATION = 100;
@@ -60,6 +61,7 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
     private string _gpuName;
     private double _gpuTemp;
     private ObservableCollection<double> _gpuTempHistory;
+    private readonly Queue<(long timestamp, double usage)> _gpuUsageHistory = new();
     private GpuType _gpuType = GpuType.Unknown;
     private double _gpuUsage;
     private bool _hasBattery;
@@ -224,6 +226,7 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
                 // Update CPU metrics
                 data.CpuUsage = GetCpuUsage();
                 data.CpuTemp = GetCpuTemperature();
+                (data.CpuClockMhz, data.CpuAverageClockMhz) = GetCpuClocksMhz();
 
                 // Update fan metrics - now using cached paths
                 var fanSpeeds = GetFanSpeeds();
@@ -237,6 +240,7 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
                 var gpuMetrics = GetGpuMetrics();
                 data.GpuTemp = gpuMetrics.temperature;
                 data.GpuUsage = gpuMetrics.usage;
+                data.GpuClockMhz = gpuMetrics.clockMhz;
 
                 // Update system (EC/board) temperature
                 data.SystemTemp = GetSystemTemperature();
@@ -257,8 +261,13 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
                 CpuTemp = metricsData.CpuTemp;
                 RamUsage = metricsData.RamUsage;
                 GpuTemp = metricsData.GpuTemp;
-                GpuUsage = metricsData.GpuUsage;
+                GpuUsage = metricsData.GpuUsage ?? 0;
                 SystemTemp = metricsData.SystemTemp;
+                CpuClock.Text = FormatClock(metricsData.CpuClockMhz);
+                CpuAverageClock.Text = FormatClock(metricsData.CpuAverageClockMhz);
+                GpuClock.Text = FormatClock(metricsData.GpuClockMhz);
+                var averageUsage = GetAverageGpuUsage(metricsData.GpuUsage, Stopwatch.GetTimestamp());
+                GpuAverageUsage.Text = averageUsage.HasValue ? $"{averageUsage.Value:F1}%" : "—";
                 BatteryPercentageInt = metricsData.BatteryPercentage;
                 BatteryStatus = metricsData.BatteryStatus;
                 BatteryTimeRemaining.Text = metricsData.BatteryTimeRemaining;
@@ -906,7 +915,55 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
         }
     }
 
-    private (double temperature, double usage) GetGpuMetrics()
+    private static (double? fastest, double? average) GetCpuClocksMhz()
+    {
+        double fastestCore = 0;
+        double totalMhz = 0;
+        var coreCount = 0;
+        try
+        {
+            foreach (var line in File.ReadLines("/proc/cpuinfo"))
+            {
+                if (!line.StartsWith("cpu MHz", StringComparison.Ordinal)) continue;
+
+                var separator = line.IndexOf(':');
+                if (separator < 0 ||
+                    !double.TryParse(line.AsSpan(separator + 1), CultureInfo.InvariantCulture, out var mhz) ||
+                    mhz <= 0 || !double.IsFinite(mhz))
+                    continue;
+
+                fastestCore = Math.Max(fastestCore, mhz);
+                totalMhz += mhz;
+                coreCount++;
+            }
+        }
+        catch (IOException)
+        {
+            return (null, null);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return (null, null);
+        }
+
+        return coreCount > 0 ? (fastestCore, totalMhz / coreCount) : (null, null);
+    }
+
+    private static string FormatClock(double? mhz) => mhz > 0 ? $"{mhz / 1000:F2} GHz" : "—";
+
+    private double? GetAverageGpuUsage(double? usage, long timestamp)
+    {
+        while (_gpuUsageHistory.TryPeek(out var oldest) &&
+               Stopwatch.GetElapsedTime(oldest.timestamp, timestamp) >= GpuUsageWindow)
+            _gpuUsageHistory.Dequeue();
+
+        if (usage.HasValue)
+            _gpuUsageHistory.Enqueue((timestamp, usage.Value));
+
+        return _gpuUsageHistory.Count > 0 ? _gpuUsageHistory.Average(sample => sample.usage) : null;
+    }
+
+    private (double temperature, double? usage, double? clockMhz) GetGpuMetrics()
     {
         try
         {
@@ -915,47 +972,33 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
                 case GpuType.Nvidia:
                     return GetNvidiaGpuMetrics();
                 case GpuType.Amd:
-                    return GetAmdGpuMetrics();
+                    var amd = GetAmdGpuMetrics();
+                    return (amd.temperature, amd.usage, null);
                 case GpuType.Intel:
-                    return GetIntelGpuMetrics();
+                    var intel = GetIntelGpuMetrics();
+                    return (intel.temperature, intel.usage, null);
                 default:
-                    return (0, 0);
+                    return (0, null, null);
             }
         }
         catch
         {
-            return (0, 0);
+            return (0, null, null);
         }
     }
 
-    private (double temperature, double usage) GetNvidiaGpuMetrics()
+    private (double temperature, double? usage, double? clockMhz) GetNvidiaGpuMetrics()
     {
-        try
-        {
-            double temp = 0;
-            double usage = 0;
+        var output = RunCommand("nvidia-smi",
+            "--query-gpu=temperature.gpu,utilization.gpu,clocks.gr --format=csv,noheader,nounits");
+        var metrics = output.Split('\n', 2)[0].Split(',');
+        if (metrics.Length != 3) return (0, null, null);
 
-            // Get GPU temperature
-            var tempOutput = RunCommand("nvidia-smi", "--query-gpu=temperature.gpu --format=csv,noheader");
-            if (double.TryParse(tempOutput.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out temp))
-            {
-                // temperature is already in celsius
-            }
-
-            // Get GPU utilization
-            var utilOutput = RunCommand("nvidia-smi", "--query-gpu=utilization.gpu --format=csv,noheader");
-            var utilMatch = Regex.Match(utilOutput, @"(\d+)");
-            if (utilMatch.Success && double.TryParse(utilMatch.Groups[1].Value, out usage))
-            {
-                // usage is already in percentage
-            }
-
-            return (temp, usage);
-        }
-        catch
-        {
-            return (0, 0);
-        }
+        double.TryParse(metrics[0], CultureInfo.InvariantCulture, out var temperature);
+        double? usage = double.TryParse(metrics[1], CultureInfo.InvariantCulture, out var percent) &&
+                        percent is >= 0 and <= 100 ? percent : null;
+        double? clockMhz = double.TryParse(metrics[2], CultureInfo.InvariantCulture, out var clock) ? clock : null;
+        return (temperature, usage, clockMhz);
     }
 
     private (double temperature, double usage) GetAmdGpuMetrics()
@@ -1672,10 +1715,13 @@ public partial class Dashboard : UserControl, INotifyPropertyChanged
     {
         public double CpuUsage { get; set; }
         public double CpuTemp { get; set; }
+        public double? CpuClockMhz { get; set; }
+        public double? CpuAverageClockMhz { get; set; }
         public double RamUsage { get; set; }
         public double GpuTemp { get; set; }
-        public double GpuUsage { get; set; }
+        public double? GpuUsage { get; set; }
         public double SystemTemp { get; set; }
+        public double? GpuClockMhz { get; set; }
         public int BatteryPercentage { get; set; }
         public string BatteryStatus { get; set; } = "Unknown";
         public string BatteryTimeRemaining { get; set; } = "0";

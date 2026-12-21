@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using MsBox.Avalonia;
 
 namespace DivAcerManagerMax;
@@ -18,6 +19,7 @@ namespace DivAcerManagerMax;
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private const string ProjectVersion = "1.1.0";
+    private const string PlatformProfilePath = "/sys/firmware/acpi/platform_profile";
     private const string DefaultEffectColor = "#0078D7";
     private const string DefaultZone1Color = "#4287f5";
     private const string DefaultZone2Color = "#ff5733";
@@ -72,6 +74,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _isConnected;
     private bool _isManualFanControl;
     private bool _isSettingFanSpeed;
+    private bool _updatingProfileButtons;
+    private readonly DispatcherTimer _profileRefreshTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private int _keyboardBrightness = 100;
     private Slider _keyBrightnessSlider;
     private TextBlock _keyBrightnessText;
@@ -112,6 +116,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         DataContext = this;
         _client = new DAMXClient();
         Loaded += MainWindow_Loaded;
+        _profileRefreshTimer.Tick += RefreshActiveProfile;
+        Closed += (_, _) => _profileRefreshTimer.Stop();
     }
 
     public bool IsCalibrating
@@ -379,6 +385,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 _daemonErrorGrid.IsVisible = false;
                 await LoadSettingsAsync();
+                if (_settings?.ThermalProfile != null && _client.IsFeatureAvailable("thermal_profile"))
+                    _profileRefreshTimer.Start();
             }
             else
             {
@@ -409,6 +417,31 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _settings = new DAMXSettings();
             ApplySettingsToUI();
         }
+    }
+
+    private void RefreshActiveProfile(object? sender, EventArgs e)
+    {
+        var thermalProfile = _settings?.ThermalProfile;
+        if (!_isConnected || thermalProfile == null) return;
+
+        string current;
+        try
+        {
+            current = File.ReadAllText(PlatformProfilePath).Trim();
+        }
+        catch (IOException)
+        {
+            return;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        if (current.Length == 0 || current == thermalProfile.Current) return;
+
+        thermalProfile.Current = current;
+        UpdateProfileButtons();
     }
 
     private void UpdateProfileButtons()
@@ -463,7 +496,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var currentProfileKey = _settings.ThermalProfile.Current.ToLower();
             if (profileConfigs.TryGetValue(currentProfileKey, out var config) && config.button?.IsEnabled == true)
             {
-                config.button.IsChecked = true;
+                _updatingProfileButtons = true;
+                try
+                {
+                    config.button.IsChecked = true;
+                }
+                finally
+                {
+                    _updatingProfileButtons = false;
+                }
                 if (_thermalProfileInfoText != null)
                     _thermalProfileInfoText.Text = config.description;
             }
@@ -757,7 +798,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void ProfileButton_Checked(object sender, RoutedEventArgs e)
     {
-        if (!_isConnected || sender is not RadioButton button || button.IsChecked != true) return;
+        if (!_isConnected || _updatingProfileButtons || sender is not RadioButton button || button.IsChecked != true)
+            return;
 
         var profile = button.Name switch
         {

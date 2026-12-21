@@ -1,0 +1,53 @@
+# DAMX para Acer Nitro en CachyOS
+
+Esta rama reúne las mejoras que preparé para mi Acer Nitro V15 ANV15-51 con la ayuda de **OpenAI Codex (ChatGPT)**. Codex me ayudó a diagnosticar el problema, implementar los cambios, probarlos y redactar esta documentación.
+
+**Div Acer Manager Max (DAMX)** es obra de **PXDiv** y sus colaboradores. Consulte el repositorio original para instalar DAMX, conocer los equipos compatibles y seguir el desarrollo. [Proyecto original](https://github.com/PXDiv/Div-Acer-Manager-Max) · [Perfil de PXDiv](https://github.com/PXDiv)
+
+## Cambios
+
+- **Power & Performance** actualiza la selección cuando una tecla o una herramienta externa cambia el perfil. La interfaz consulta el perfil de Linux aproximadamente cada segundo.
+- **Dashboard** muestra los GHz del núcleo lógico más rápido y la media de los núcleos lógicos disponibles. La tarjeta de NVIDIA muestra los GHz del núcleo gráfico y el uso medio de los últimos diez segundos. Las métricas se actualizan con el intervalo del Dashboard y muestran un guion cuando falta la lectura.
+- **CachyOS EAC** dispone de un ajuste opcional de systemd para que DAMX detecte a tiempo los perfiles que expone el controlador `acer_wmi` incluido en el kernel.
+
+## Compilar e instalar la interfaz
+
+Con DAMX ya instalado, .NET SDK 9 y una copia de esta rama, compila desde el directorio raíz.
+
+```bash
+dotnet publish DivAcerManagerMax/DivAcerManagerMax.csproj \
+  -c Release -r linux-x64 --self-contained true \
+  -p:PublishSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:IncludeAllContentForSelfExtract=true \
+  -o ./publish
+```
+
+Si tu instalación de DAMX usa `/opt/damx/gui`, cierra la interfaz y sustituye su ejecutable. El comando guarda una copia numerada del anterior.
+
+```bash
+sudo install --backup=numbered -m 755 \
+  ./publish/DivAcerManagerMax /opt/damx/gui/DivAcerManagerMax
+```
+
+El servicio del DAMX instalado sigue gestionando los controles de hardware. Abre DAMX desde el menú o con la tecla Nitro, si tu instalación tiene configurada esa tecla.
+
+## Activar perfiles en CachyOS EAC
+
+Instala el archivo opcional si tu kernel se identifica con el sufijo `-cachyos-eac` y DAMX deja vacío el panel de perfiles al arrancar.
+
+```bash
+sudo install -Dm644 docs/cachyos/10-eac-platform-profile.conf \
+  /etc/systemd/system/damx-daemon.service.d/10-eac-platform-profile.conf
+sudo systemctl daemon-reload
+```
+
+El ajuste se aplica la próxima vez que arranque el servicio y pasa de largo en el kernel normal. El control manual de los ventiladores en DAMX requiere un controlador que lo exponga, como Linuwu Sense.
+
+## Verificar los cambios
+
+- Abre **Power & Performance** y cambia el perfil con un atajo ya configurado. La selección debería actualizarse en aproximadamente un segundo.
+- En **Dashboard**, compara los GHz de NVIDIA con `nvidia-smi --query-gpu=clocks.gr --format=csv`. Los valores pueden variar entre muestras.
+- En CachyOS EAC, consulta `uname -r` y revisa `journalctl -b -u damx-daemon.service` para comprobar que DAMX detectó la función `thermal_profile`.
+
+El código de sincronización y las frecuencias se probaron en el Acer Nitro V15. En las pruebas de la interfaz sin sesión gráfica se usaron lecturas reales de la CPU y muestras de NVIDIA simuladas. El ajuste EAC se validó con systemd y con pruebas simuladas de arranque. Queda la comprobación en un arranque real con ese kernel.

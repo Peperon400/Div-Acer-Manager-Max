@@ -62,6 +62,15 @@
                                          Margin="0" VerticalAlignment="Center" />
                         </StackPanel>
                     </DockPanel>
+
+                    <DockPanel Margin="0,7,0,0" ToolTip.Tip="Current frequency of the fastest CPU core">
+                        <TextBlock DockPanel.Dock="Left" Text="Fastest core:" Opacity="0.7" Width="90" />
+                        <TextBlock x:Name="CpuClock" Text="—" FontWeight="SemiBold" />
+                    </DockPanel>
+                    <DockPanel Margin="0,2" ToolTip.Tip="Mean current frequency across logical CPU cores">
+                        <TextBlock DockPanel.Dock="Left" Text="Avg. clock:" Opacity="0.7" Width="90" />
+                        <TextBlock x:Name="CpuAverageClock" Text="—" FontWeight="SemiBold" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
 
@@ -103,6 +112,15 @@
                         </StackPanel>
                     </DockPanel>
 
+                    <DockPanel Margin="0,2" ToolTip.Tip="Mean GPU usage over the last 10 seconds">
+                        <TextBlock DockPanel.Dock="Left" Text="Usage (10 s):" Opacity="0.7" Width="90" />
+                        <TextBlock x:Name="GpuAverageUsage" Text="—" FontWeight="SemiBold" />
+                    </DockPanel>
+
+                    <DockPanel Margin="0,2" ToolTip.Tip="Current GPU graphics clock">
+                        <TextBlock DockPanel.Dock="Left" Text="Core clock:" Opacity="0.7" Width="90" />
+                        <TextBlock x:Name="GpuClock" Text="—" FontWeight="SemiBold" />
+                    </DockPanel>
 
                     <DockPanel LastChildFill="True" Margin="0,2" VerticalAlignment="Center">
                         <TextBlock DockPanel.Dock="Left" Text="Driver:" Opacity="0.7" Width="90"
