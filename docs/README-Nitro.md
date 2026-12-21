@@ -50,4 +50,17 @@ El ajuste se aplica la próxima vez que arranque el servicio y pasa de largo en 
 - En **Dashboard**, compara los GHz de NVIDIA con `nvidia-smi --query-gpu=clocks.gr --format=csv`. Los valores pueden variar entre muestras.
 - En CachyOS EAC, consulta `uname -r` y revisa `journalctl -b -u damx-daemon.service` para comprobar que DAMX detectó la función `thermal_profile`.
 
-El código de sincronización y las frecuencias se probaron en el Acer Nitro V15. En las pruebas de la interfaz sin sesión gráfica se usaron lecturas reales de la CPU y muestras de NVIDIA simuladas. El ajuste EAC también se comprobó en un arranque real con CachyOS EAC `7.3.9-1-cachyos-eac` en el Acer Nitro V15 ANV15-51. DAMX detectó `thermal_profile` al iniciar y recibió cambios a Silencioso, Equilibrado y Rendimiento durante la prueba.
+## Equipo de pruebas
+
+Las pruebas de esta rama se realizaron únicamente en mi **Acer Nitro V15 ANV15-51**.
+
+| Componente | Especificación |
+| --- | --- |
+| Procesador | Intel Core i5-13420H de 13.ª generación |
+| Gráfica integrada | Intel UHD Graphics |
+| Gráfica dedicada | NVIDIA GeForce RTX 4050 Laptop GPU |
+| Memoria | 32 GB DDR5 |
+| Sistema | CachyOS con KDE Plasma en Wayland |
+| Kernels probados | `7.3.9-1-cachyos` y `7.3.9-1-cachyos-eac` |
+
+En las pruebas de la interfaz sin sesión gráfica se usaron lecturas reales de la CPU y muestras de NVIDIA simuladas. El ajuste EAC se comprobó también en un arranque real. DAMX detectó `thermal_profile` al iniciar y recibió cambios a Silencioso, Equilibrado y Rendimiento.
