@@ -32,6 +32,31 @@ sudo install --backup=numbered -m 755 \
 
 El servicio del DAMX instalado sigue gestionando los controles de hardware. Abre DAMX desde el menú o con la tecla Nitro, si tu instalación tiene configurada esa tecla.
 
+## Mantener Linuwu Sense tras actualizar el kernel de CachyOS
+
+Si **Power & Performance** queda vacío después de actualizar el kernel, comprueba si Linuwu Sense está instalado para el kernel activo. Cuando falta el módulo `linuwu_sense`, DAMX puede identificar el equipo como `UNKNOWN` y ocultar los controles de ventiladores y el límite de carga.
+
+En CachyOS con el kernel normal (`linux-cachyos`), instala DKMS y los encabezados del kernel si aún no los tienes. Luego instala el paquete de AUR con `paru`.
+
+```bash
+sudo pacman -S --needed dkms linux-cachyos-headers
+paru -S linuwu-sense-dkms
+```
+
+Reinicia y comprueba la instalación, la carga del módulo y la detección en DAMX.
+
+```bash
+uname -r
+dkms status
+modinfo -F filename linuwu_sense
+lsmod | grep '^linuwu_sense'
+journalctl -b -u damx-daemon.service --no-pager
+```
+
+`dkms status` debe mostrar `linuwu-sense` como `installed` para el kernel activo. En el Nitro V15 ANV15-51 con `7.4.0-3-cachyos`, tras reiniciar el módulo se cargó y DAMX detectó `NITRO`, `thermal_profile`, `fan_speed` y `battery_limiter`.
+
+DKMS intenta reconstruir el módulo en futuras actualizaciones si están instalados los encabezados del kernel correspondiente. Si una versión nueva del kernel requiere adaptar el controlador, puedes arrancar temporalmente con un kernel anterior o LTS que ya tenga el módulo instalado.
+
 ## Activar perfiles en CachyOS EAC
 
 Instala el archivo opcional si tu kernel se identifica con el sufijo `-cachyos-eac` y DAMX deja vacío el panel de perfiles al arrancar.
